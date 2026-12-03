@@ -91,6 +91,7 @@
       ["/drums.html", "蜜桶", "drums"],
       ["/grade.html", "定级", "grade"],
       ["/cold.html", "冷库出库", "cold"],
+      ["/audit.html", "操作审计", "audit"],
       ["/stubs.html", "空桩与互斥", "stubs"],
     ];
     const nav = document.getElementById("nav");

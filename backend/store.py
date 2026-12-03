@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS colonies (
   queen_year INTEGER NOT NULL,
   strength_score REAL NOT NULL,
   locked INTEGER NOT NULL DEFAULT 0,
+  locked_at TEXT NOT NULL DEFAULT '',
   yard_zone TEXT NOT NULL DEFAULT '',
   note TEXT DEFAULT '',
   created_at TEXT NOT NULL
@@ -219,7 +220,18 @@ def write_journal(
 
 def init_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(DDL)
+    _migrate_colony_lock_stamp(conn)
     conn.commit()
+
+
+def _migrate_colony_lock_stamp(conn: sqlite3.Connection) -> None:
+    """旧库补锁定戳列，历史已锁蜂群以 created_at 兜底，避免戳值空窗。"""
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(colonies)")}
+    if "locked_at" not in cols:
+        conn.execute("ALTER TABLE colonies ADD COLUMN locked_at TEXT NOT NULL DEFAULT ''")
+    conn.execute(
+        "UPDATE colonies SET locked_at=created_at WHERE locked=1 AND (locked_at IS NULL OR locked_at='')"
+    )
 
 
 def load_seed(conn: sqlite3.Connection) -> None:
@@ -234,14 +246,16 @@ def load_seed(conn: sqlite3.Connection) -> None:
             (u["login_name"], u["pass_hash"], u["display"], u["role_code"]),
         )
     for c in data.get("colonies", []):
+        locked = int(c.get("locked", 0))
         conn.execute(
-            """INSERT INTO colonies(hive_code, queen_year, strength_score, locked, yard_zone, note, created_at)
-               VALUES (?,?,?,?,?,?,?)""",
+            """INSERT INTO colonies(hive_code, queen_year, strength_score, locked, locked_at, yard_zone, note, created_at)
+               VALUES (?,?,?,?,?,?,?,?)""",
             (
                 c["hive_code"],
                 c["queen_year"],
                 c["strength_score"],
-                c.get("locked", 0),
+                locked,
+                c.get("locked_at") or (c["created_at"] if locked else ""),
                 c.get("yard_zone", ""),
                 c.get("note", ""),
                 c["created_at"],

@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from backend import (
+    audit_flow,
     cold_flow,
     colony_flow,
     drum_flow,
@@ -146,6 +147,16 @@ def api_journal(
         "SELECT * FROM event_journal ORDER BY id DESC LIMIT ?",
         (limit,),
     )
+
+
+@app.get("/api/audit")
+def api_audit(
+    authorization: str | None = Header(default=None),
+    only_reject: int = Query(0, ge=0, le=1),
+    limit: int = Query(100, ge=1, le=200),
+):
+    actor_from(authorization)
+    return audit_flow.list_audit(db(), only_reject=bool(only_reject), limit=limit)
 
 
 # ---------- colonies ----------
